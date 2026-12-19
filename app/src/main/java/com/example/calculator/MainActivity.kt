@@ -9,66 +9,16 @@ import android.os.Bundle
 import android.provider.MediaStore
 import android.view.WindowManager
 import android.webkit.MimeTypeMap
-import android.widget.MediaController
-import android.widget.Toast
-import android.widget.VideoView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.activity.result.IntentSenderRequest
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.security.MessageDigest
 import java.util.UUID
-import kotlin.math.abs
 
 // True while an external screen (photo picker, delete prompt) is open,
 // so the app does not lock itself when it goes to the background.
@@ -87,7 +37,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Blocks screenshots, screen recording and the preview in the recent-apps list.
+        // Blocks screenshots, screen recording and the recent-apps preview.
         window.setFlags(
             WindowManager.LayoutParams.FLAG_SECURE,
             WindowManager.LayoutParams.FLAG_SECURE
@@ -119,10 +69,6 @@ class MainActivity : ComponentActivity() {
         if (!externalFlow) screen = Screen.Calc
     }
 }
-
-// ---------------------------------------------------------------------------
-// Storage helpers
-// ---------------------------------------------------------------------------
 
 object VaultStore {
     private const val PREFS = "vault_prefs"
@@ -217,56 +163,3 @@ fun loadBitmap(f: File, maxSize: Int): Bitmap? = try {
 } catch (e: Exception) {
     null
 }
-
-// ---------------------------------------------------------------------------
-// Vault screens
-// ---------------------------------------------------------------------------
-
-@Composable
-fun VaultScreen(onOpen: (File) -> Unit, onLock: () -> Unit) {
-    val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var refresh by remember { mutableStateOf(0) }
-    val files = remember(refresh) { VaultStore.list(ctx) }
-    var showCodeDialog by remember { mutableStateOf(false) }
-
-    val deleteLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartIntentSenderForResult()
-    ) { externalFlow = false }
-
-    val picker = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickMultipleVisualMedia()
-    ) { uris ->
-        externalFlow = false
-        if (uris.isNotEmpty()) {
-            scope.launch {
-                val ok = withContext(Dispatchers.IO) {
-                    uris.count { VaultStore.importUri(ctx, it) }
-                }
-                refresh++
-                Toast.makeText(ctx, "$ok file(s) hidden", Toast.LENGTH_SHORT).show()
-                // Ask Android to delete the originals from the gallery.
-                try {
-                    externalFlow = true
-                    val request = MediaStore.createDeleteRequest(ctx.contentResolver, uris)
-                    deleteLauncher.launch(IntentSenderRequest.Builder(request.intentSender).build())
-                } catch (e: Exception) {
-                    externalFlow = false
-                    Toast.makeText(
-                        ctx,
-                        "Please delete the originals from your gallery yourself",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            }
-        }
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xFF121212))
-            .padding(12.dp)
-    ) {
-        Row(
-            modifier =
